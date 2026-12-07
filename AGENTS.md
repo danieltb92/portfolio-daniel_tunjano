@@ -35,6 +35,10 @@ pnpm start:prod   # Run local preview using production build output
 
 **Note:** This project has no test suite. Verify changes manually by running `pnpm dev` and checking the output.
 
+### Development Quirks
+
+- `astro.config.mjs` excludes `.vercel/**` from Vite's development watcher. This prevents Windows `EBUSY` errors when running a build while `pnpm dev` is active.
+
 ## Code Style Guidelines
 
 ### General
@@ -233,7 +237,7 @@ src/
 │   └── tools/           # Technology logos (Astro, React, Figma, etc.)
 ├── components/
 │   ├── sections/        # Page sections (Header, Hero, Projects, CTA, Footer, LogoScroller)
-│   ├── ui/              # Reusable UI components (Button, Card, Badge, FadeIn, Scroller, ThemeToggle, LanguageToggle, Background, BackgroundAura, InteractiveGridPattern)
+│   ├── ui/              # Reusable UI components (Button, Card, Badge, FadeIn, Scroller, ThemeToggle, LanguageToggle, Background, BackgroundAura, InteractiveGridPattern, IntroLoader)
 │   ├── effects/         # Visual effects (Snow, CursorTrail, VantaBackground)
 │   └── seo/             # SEO component with JSON-LD and meta tags
 ├── content/
@@ -323,6 +327,8 @@ Access via `process.env.*` in lib files or `import 'dotenv/config'` at top.
 - **Stagger containers**: Elements with `.scroll-animate-stagger` get per-child delays (50ms increments, up to 10 children).
 - **CSS Transitions**: Defined in `src/styles/animations.css`. Elements start with `opacity: 0` and transform, then transition to `opacity: 1` when `.is-visible` is added.
 - **View Transitions**: `::view-transition-old(root)` and `::view-transition-new(root)` animated with crossfade. Animation observers re-initialize on `astro:page-load` / `astro:after-swap` and clean up on `astro:before-swap`.
+- **IntroLoader**: Rendered only on Spanish/English Home, runs once per browser tab session through `sessionStorage`, and is skipped before paint on later visits. Its completion state is also persisted on the document for browser-history restoration.
+- **Page back buttons**: Project and About back buttons use `data-page-back`. The delegated handler in `Layout.astro` uses Astro's history index when available and falls back to the localized Home route for direct entries.
 - **Performance**: Respects `prefers-reduced-motion` media query to disable animations.
 
 ### Markdown Content Pipeline (Project Pages)
