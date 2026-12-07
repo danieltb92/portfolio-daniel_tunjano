@@ -73,7 +73,9 @@ const { project, content } = Astro.props;
       <Button
         variant="ghost"
         size="md"
-        href="/en/#projects"
+        type="button"
+        data-page-back
+        data-fallback="/en/#projects"
         class="mb-8 mt-6 md:mt-8 ml-0 pl-0"
         ariaLabel={translateLabels("project.back")}
       >

@@ -66,4 +66,22 @@ const isHomePage =
   // Soporte para transiciones de vista de Astro (ViewTransitions / ClientRouter)
   document.addEventListener("astro:before-swap", cleanupAnimations);
   document.addEventListener("astro:after-swap", initAllAnimations);
+
+  document.addEventListener("click", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+
+    const backButton = target.closest("[data-page-back]");
+    if (!(backButton instanceof HTMLElement)) return;
+
+    const hasPreviousAstroPage =
+      typeof window.history.state?.index === "number" &&
+      window.history.state.index > 0;
+
+    if (hasPreviousAstroPage) {
+      window.history.back();
+    } else {
+      window.location.assign(backButton.dataset.fallback || "/");
+    }
+  });
 </script>

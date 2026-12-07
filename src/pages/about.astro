@@ -6,6 +6,7 @@ import LogoScroller from "@/components/sections/LogoScroller.astro";
 import FormBlack from "@/assets/formBlack.svg";
 import FormWhite from "@/assets/formWhite.svg";
 import Button from "@/components/ui/Button.astro";
+import ArrowLeft from "@/assets/icons/arrow-narrow-left.svg";
 import CV from "@/data/data.json";
 import DanielIlustration from "@/components/DanielIlustration.astro";
 
@@ -24,6 +25,19 @@ const translateLabels = useTranslations(
   <main
     class="items-center mt-[64px] pt-10 lg:pt-20 h-auto text-center max-w-7xl m-auto px-4 md:px-6"
   >
+    <div class="flex w-full">
+      <Button
+        variant="ghost"
+        size="md"
+        type="button"
+        data-page-back
+        data-fallback="/"
+        class="mb-8 mt-6 md:mt-8 ml-0 pl-0"
+        ariaLabel="Volver al inicio"
+      >
+        <ArrowLeft />
+      </Button>
+    </div>
     <h1
       class="scroll-animate text-start text-3xl md:text-4xl lg:text-5xl font-bold mb-8 md:mb-16 py-5 px-4 md:px-10"
     >
