@@ -23,6 +23,7 @@ export default defineConfig({
     sitemap({
       changefreq: "weekly",
       priority: 0.7,
+      filter: (page) => !new URL(page).pathname.startsWith("/en/"),
       serialize: (item) => {
         if (item.url === "https://danieltunjano.site/" || item.url === "https://danieltunjano.site") {
           return {

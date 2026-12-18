@@ -158,7 +158,7 @@ const pageSEO = {
     siteName={seo.default.siteName}
     locale={currentLang === "en" ? "en_US" : "es_ES"}
     type={props.type || defaultType}
-    robots="index, follow"
+    noindex={currentLang === "en"}
   />
 
   <!-- PREVENT FLASH + MANEJO REAL DEL THEME -->
