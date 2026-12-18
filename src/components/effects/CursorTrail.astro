@@ -5,95 +5,280 @@
 <!-- Glow Effect -->
 <div
   id="cursor-glow"
+  aria-hidden="true"
   class="pointer-events-none fixed inset-0 z-[9000] overflow-hidden hidden md:block"
 >
-  <div class="glow-point"></div>
+  <div class="cursor-pointer">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M3 2.5 20.5 11l-7.3 2.5-2.5 7.4L3 2.5Z"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linejoin="round"
+        stroke-linecap="round"
+      ></path>
+    </svg>
+    <span>Designer</span>
+  </div>
+  <svg class="cursor-trail" aria-hidden="true">
+    <path class="trail-stroke"></path>
+  </svg>
 </div>
 
 <style>
-  .glow-point {
+  :global(html.cursor-enhanced),
+  :global(html.cursor-enhanced *) {
+    cursor: none !important;
+  }
+
+  .cursor-pointer {
     position: absolute;
     top: 0;
     left: 0;
-    width: 400px; /* Large visible area */
-    height: 400px;
-    background: radial-gradient(
-      circle,
-      rgba(29, 78, 216, 0.15) 0%,
-      rgba(29, 78, 216, 0) 70%
-    ); /* Blueish glow */
-    border-radius: 50%;
-    transform: translate(-50%, -50%);
     pointer-events: none;
-    mix-blend-mode: screen; /* Nice blending */
+    opacity: 0;
     will-change: transform;
-    opacity: 0; /* Start hidden */
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    transform: translate3d(var(--cursor-x, 50vw), var(--cursor-y, 50vh), 0);
+    color: var(--primary-blue-600);
   }
 
-  :global(.dark) .glow-point {
-    background: radial-gradient(
-      circle,
-      rgba(100, 149, 237, 0.1) 0%,
-      rgba(0, 0, 0, 0) 70%
+  .cursor-pointer svg {
+    width: 38px;
+    height: 38px;
+    flex: none;
+    fill: currentColor;
+    filter: drop-shadow(
+      0 2px 5px color-mix(in srgb, var(--primary-blue-600) 35%, transparent)
     );
+  }
+
+  .cursor-pointer span {
+    margin-top: 23px;
+    padding: 7px 12px;
+    border-radius: 9px;
+    background: var(--primary-blue-600);
+    color: var(--neutrals-white);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    line-height: 1;
+    white-space: nowrap;
+    box-shadow:
+      0 4px 12px color-mix(in srgb, var(--primary-blue-600) 24%, transparent);
+  }
+
+  #cursor-glow[data-active="true"] .cursor-pointer {
+    opacity: 1;
+  }
+
+  .cursor-trail {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    pointer-events: none;
+    overflow: visible;
+    transition: opacity 180ms ease;
+  }
+
+  #cursor-glow[data-trail-active="true"] .cursor-trail {
+    opacity: 1;
+  }
+
+  .trail-stroke {
+    fill: none;
+    stroke: var(--primary-blue-600);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.3;
+  }
+
+  @media (prefers-reduced-motion: reduce), (hover: none), (pointer: coarse) {
+    #cursor-glow {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cursor-trail {
+      transition: none;
+    }
   }
 </style>
 
 <script>
+  let cleanupCursorGlow: (() => void) | undefined;
+
   const initCursorGlow = () => {
-    const glow = document.querySelector(".glow-point") as HTMLElement;
-    if (!glow) return;
+    cleanupCursorGlow?.();
 
-    glow.style.transform = "translate(-50%, -50%)";
-    glow.style.opacity = "0";
+    const cursorGlow = document.querySelector<HTMLElement>("#cursor-glow");
+    const cursorPointer =
+      cursorGlow?.querySelector<HTMLElement>(".cursor-pointer");
+    const trailPath =
+      cursorGlow?.querySelector<SVGPathElement>(".trail-stroke");
+    const supportsCursorGlow = window.matchMedia(
+      "(hover: hover) and (pointer: fine)",
+    ).matches;
+    const prefersReducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
 
-    let currentX = window.innerWidth / 2;
-    let currentY = window.innerHeight / 2;
+    if (
+      !cursorGlow ||
+      !cursorPointer ||
+      !trailPath ||
+      !supportsCursorGlow ||
+      prefersReducedMotion
+    ) {
+      cleanupCursorGlow = undefined;
+      return;
+    }
+
+    let currentX = 0;
+    let currentY = 0;
     let targetX = currentX;
     let targetY = currentY;
-    let isMoving = false;
+    let animationFrame: number | undefined;
+    let trailFadeTimer: number | undefined;
+    let hasPointerPosition = false;
+    const trailPoints: Array<{ x: number; y: number }> = [];
 
-    const lerp = (start: number, end: number, factor: number) => {
-      return start + (end - start) * factor;
+    const updateTrail = () => {
+      if (trailPoints.length === 0) {
+        trailPath.removeAttribute("d");
+        return;
+      }
+
+      let path = `M ${targetX} ${targetY}`;
+
+      for (let index = 0; index < trailPoints.length - 1; index++) {
+        const current = trailPoints[index];
+        const next = trailPoints[index + 1];
+        const midpointX = (current.x + next.x) / 2;
+        const midpointY = (current.y + next.y) / 2;
+        path += ` Q ${current.x} ${current.y} ${midpointX} ${midpointY}`;
+      }
+
+      const last = trailPoints[trailPoints.length - 1];
+      path += ` L ${last.x} ${last.y}`;
+      trailPath.setAttribute("d", path);
+    };
+
+    const clearTrail = () => {
+      trailPoints.length = 0;
+      trailPath.removeAttribute("d");
+      cursorGlow.dataset.trailActive = "false";
+    };
+
+    const scheduleTrailFade = () => {
+      if (trailFadeTimer !== undefined) {
+        window.clearTimeout(trailFadeTimer);
+      }
+
+      trailFadeTimer = window.setTimeout(() => {
+        cursorGlow.dataset.trailActive = "false";
+        trailFadeTimer = undefined;
+      }, 160);
     };
 
     const animate = () => {
-      currentX = lerp(currentX, targetX, 0.05);
-      currentY = lerp(currentY, targetY, 0.05);
-      glow.style.transform = `translate(calc(-50% + ${currentX}px), calc(-50% + ${currentY}px))`;
-      
-      if (Math.abs(targetX - currentX) > 0.1 || Math.abs(targetY - currentY) > 0.1) {
-        requestAnimationFrame(animate);
+      currentX += (targetX - currentX) * 0.24;
+      currentY += (targetY - currentY) * 0.24;
+
+      const lastPoint = trailPoints[0];
+      if (
+        !lastPoint ||
+        Math.hypot(currentX - lastPoint.x, currentY - lastPoint.y) > 1
+      ) {
+        trailPoints.unshift({ x: currentX, y: currentY });
+      }
+
+      trailPoints.splice(22);
+      updateTrail();
+
+      if (
+        Math.abs(targetX - currentX) > 0.1 ||
+        Math.abs(targetY - currentY) > 0.1
+      ) {
+        animationFrame = requestAnimationFrame(animate);
       } else {
-        isMoving = false;
+        currentX = targetX;
+        currentY = targetY;
+        animationFrame = undefined;
       }
     };
 
-    const moveGlow = (e: MouseEvent) => {
-      if (glow.style.opacity === "0") {
-        glow.style.transition = "opacity 0.5s ease";
-        glow.style.opacity = "1";
+    const moveGlow = (event: PointerEvent) => {
+      if (event.pointerType === "touch") return;
+
+      targetX = event.clientX;
+      targetY = event.clientY;
+
+      if (cursorGlow.dataset.trailActive !== "true") {
+        clearTrail();
       }
 
-      targetX = e.clientX;
-      targetY = e.clientY;
+      if (!hasPointerPosition) {
+        currentX = targetX;
+        currentY = targetY;
+        hasPointerPosition = true;
+      }
 
-      if (!isMoving) {
-        isMoving = true;
-        requestAnimationFrame(animate);
+      cursorPointer.style.setProperty("--cursor-x", `${targetX}px`);
+      cursorPointer.style.setProperty("--cursor-y", `${targetY}px`);
+      document.documentElement.classList.add("cursor-enhanced");
+      cursorGlow.dataset.active = "true";
+      cursorGlow.dataset.trailActive = "true";
+      scheduleTrailFade();
+
+      if (animationFrame === undefined) {
+        animationFrame = requestAnimationFrame(animate);
       }
     };
 
-    window.addEventListener("mousemove", moveGlow);
+    const disableEnhancedCursor = () => {
+      document.documentElement.classList.remove("cursor-enhanced");
+    };
 
-    document.body.addEventListener("mouseleave", () => {
-      glow.style.opacity = "0";
-    });
-    document.body.addEventListener("mouseenter", () => {
-      glow.style.opacity = "1";
-    });
+    const hideGlow = () => {
+      cursorGlow.dataset.active = "false";
+      if (trailFadeTimer !== undefined) {
+        window.clearTimeout(trailFadeTimer);
+      }
+      clearTrail();
+      disableEnhancedCursor();
+    };
+
+    window.addEventListener("pointermove", moveGlow, { passive: true });
+    window.addEventListener("blur", hideGlow);
+    document.documentElement.addEventListener("pointerleave", hideGlow);
+
+    cleanupCursorGlow = () => {
+      if (animationFrame !== undefined) {
+        cancelAnimationFrame(animationFrame);
+      }
+
+      window.removeEventListener("pointermove", moveGlow);
+      window.removeEventListener("blur", hideGlow);
+      document.documentElement.removeEventListener("pointerleave", hideGlow);
+      cursorGlow.dataset.active = "false";
+      if (trailFadeTimer !== undefined) {
+        window.clearTimeout(trailFadeTimer);
+      }
+      clearTrail();
+      disableEnhancedCursor();
+      animationFrame = undefined;
+    };
   };
 
   initCursorGlow();
+  document.addEventListener("astro:before-swap", () => cleanupCursorGlow?.());
   document.addEventListener("astro:after-swap", initCursorGlow);
 </script>
